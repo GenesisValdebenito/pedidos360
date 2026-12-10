@@ -1,5 +1,7 @@
 package com.pedidos360.notifications_service.admin;
 
+import org.springframework.amqp.core.Binding;
+import org.springframework.amqp.core.ExchangeBuilder;
 import org.springframework.amqp.core.Queue;
 import org.springframework.amqp.core.QueueBuilder;
 import org.springframework.amqp.rabbit.core.RabbitAdmin;
@@ -55,6 +57,24 @@ public class RabbitAdminService {
      */
     public boolean existeCola(String nombre) {
         return rabbitAdmin.getQueueProperties(nombre) != null;
+    }
+
+    public void crearExchange(String nombre, String tipo) {
+        ExchangeBuilder builder = switch (tipo) {
+            case "direct" -> ExchangeBuilder.directExchange(nombre);
+            case "topic" -> ExchangeBuilder.topicExchange(nombre);
+            default -> throw new IllegalArgumentException("Tipo de exchange no soportado");
+        };
+        rabbitAdmin.declareExchange(builder.durable(true).build());
+    }
+
+    public void eliminarExchange(String nombre) {
+        rabbitAdmin.deleteExchange(nombre);
+    }
+
+    public void crearBinding(String exchange, String cola, String clave) {
+        rabbitAdmin.declareBinding(new Binding(cola, Binding.DestinationType.QUEUE,
+                exchange, clave, null));
     }
 
     private void validarNombre(String nombre) {

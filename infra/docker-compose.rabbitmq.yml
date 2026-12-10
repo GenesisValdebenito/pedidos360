@@ -1,0 +1,39 @@
+x-rabbitmq: &rabbitmq
+  image: rabbitmq:4.2-management
+  entrypoint: ["/bin/sh", "/etc/rabbitmq/start-cluster-node.sh"]
+  environment:
+    RABBITMQ_DEFAULT_USER: ${RABBITMQ_USERNAME:?Define RABBITMQ_USERNAME}
+    RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?Define RABBITMQ_PASSWORD}
+    PEDIDOS360_RABBITMQ_COOKIE: ${PEDIDOS360_RABBITMQ_COOKIE:?Define PEDIDOS360_RABBITMQ_COOKIE}
+  restart: unless-stopped
+  healthcheck:
+    test: ["CMD", "rabbitmq-diagnostics", "-q", "check_running"]
+    interval: 10s
+    timeout: 10s
+    retries: 12
+
+services:
+  rabbitmq-1:
+    <<: *rabbitmq
+    hostname: rabbitmq-1
+    ports:
+      - "127.0.0.1:5672:5672"
+      - "127.0.0.1:15672:15672"
+    volumes:
+      - rabbitmq_node_1:/var/lib/rabbitmq
+      - ./rabbitmq/start.sh:/etc/rabbitmq/start-cluster-node.sh:ro
+
+  rabbitmq-2:
+    <<: *rabbitmq
+    hostname: rabbitmq-2
+    depends_on:
+      rabbitmq-1:
+        condition: service_healthy
+    volumes:
+      - rabbitmq_node_2:/var/lib/rabbitmq
+      - ./rabbitmq/start.sh:/etc/rabbitmq/start-cluster-node.sh:ro
+      - ./rabbitmq/cluster.conf:/etc/rabbitmq/conf.d/30-cluster.conf:ro
+
+volumes:
+  rabbitmq_node_1:
+  rabbitmq_node_2:

@@ -20,7 +20,9 @@ class NotificacionConsumerTests {
     void confirmaConAckCuandoElProcesamientoEsExitoso() throws Exception {
         NotificacionConsumer consumer = new NotificacionConsumer();
 
-        consumer.recibir("pedido.creado", channel, 1L);
+        consumer.recibir("""
+                {"pedidoId":1,"estado":"CREADO"}
+                """, channel, 1L);
 
         verify(channel).basicAck(1L, false);
         verify(channel, never()).basicNack(anyLong(), anyBoolean(), anyBoolean());
@@ -33,10 +35,24 @@ class NotificacionConsumerTests {
         doThrow(new RuntimeException("error al procesar"))
                 .when(consumer).procesar("pedido.creado");
 
-        consumer.recibir("pedido.creado", channel, 1L);
+        consumer.recibir("""
+                {"pedidoId":1,"estado":"CREADO"}
+                """, channel, 1L);
 
         // requeue=false: el mensaje no vuelve a la cola, va a la DLQ.
         verify(channel).basicNack(1L, false, false);
+        verify(channel, never()).basicAck(anyLong(), anyBoolean());
+    }
+
+    @Test
+    void rechazaEventosInvalidosDeSeguimientoYCancelaciones() throws Exception {
+        NotificacionConsumer consumer = new NotificacionConsumer();
+
+        consumer.registrarSeguimiento("{}", channel, 2L);
+        consumer.registrarCancelacion("{}", channel, 3L);
+
+        verify(channel).basicNack(2L, false, false);
+        verify(channel).basicNack(3L, false, false);
         verify(channel, never()).basicAck(anyLong(), anyBoolean());
     }
 }
